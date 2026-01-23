@@ -4,11 +4,11 @@ struct Params {
     node_count: f32,
     edge_count: f32,
     repulsion: f32,
+    repulsion_range: f32,  // Must match forces.wgsl layout
     attraction: f32,
     gravity: f32,
     damping: f32,
     max_speed: f32,
-    _pad: f32,
 }
 
 @group(0) @binding(0) var<storage, read_write> pos: array<vec4<f32>>;
@@ -26,8 +26,10 @@ fn integrate(@builtin(global_invocation_id) gid: vec3<u32>) {
     let cluster = vel[i].z;  // Preserve cluster ID
     let deg = vel[i].w;
     
-    // Apply force, update velocity with damping
-    v = (v + f) * p.damping;
+    // Apply force, then friction (damping = friction amount, higher = more friction)
+    // damping of 0 = no friction (100% retention), damping of 1 = very gentle friction (99% retention)
+    let friction = 1.0 - p.damping * 0.01; // Very gentle: maps 0->1 to 1.0->0.99 velocity retention
+    v = (v + f) * friction;
     
     // Clamp speed
     let speed = length(v);

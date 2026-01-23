@@ -30,9 +30,10 @@ export function createRenderPipelines(
 
 	const nodesLayout = device.createBindGroupLayout({
 		entries: [
-			{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-			{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-			{ binding: 2, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+			{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, // positions
+			{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, // velocities
+			{ binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, // forces
+			{ binding: 3, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, // view
 		]
 	});
 
@@ -44,29 +45,23 @@ export function createRenderPipelines(
 		]
 	});
 
-	// Standard alpha blending for edges
-	const edgeBlendState: GPUBlendState = {
+	// Standard alpha blending for all elements
+	const blendState: GPUBlendState = {
 		color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
 		alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }
-	};
-
-	// Additive blending for nodes - overlapping nodes accumulate brightness
-	const nodeBlendState: GPUBlendState = {
-		color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
-		alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }
 	};
 
 	const nodesPipeline = device.createRenderPipeline({
 		layout: device.createPipelineLayout({ bindGroupLayouts: [nodesLayout] }),
 		vertex: { module: nodesModule, entryPoint: 'vs' },
-		fragment: { module: nodesModule, entryPoint: 'fs', targets: [{ format, blend: nodeBlendState }] },
+		fragment: { module: nodesModule, entryPoint: 'fs', targets: [{ format, blend: blendState }] },
 		primitive: { topology: 'triangle-list' }
 	});
 
 	const edgesPipeline = device.createRenderPipeline({
 		layout: device.createPipelineLayout({ bindGroupLayouts: [edgesLayout] }),
 		vertex: { module: edgesModule, entryPoint: 'vs' },
-		fragment: { module: edgesModule, entryPoint: 'fs', targets: [{ format, blend: edgeBlendState }] },
+		fragment: { module: edgesModule, entryPoint: 'fs', targets: [{ format, blend: blendState }] },
 		primitive: { topology: 'line-list' }
 	});
 
@@ -75,7 +70,8 @@ export function createRenderPipelines(
 		entries: [
 			{ binding: 0, resource: { buffer: graphBuffers.positions } },
 			{ binding: 1, resource: { buffer: graphBuffers.velocities } },
-			{ binding: 2, resource: { buffer: uniformBuffers.view } },
+			{ binding: 2, resource: { buffer: graphBuffers.forces } },
+			{ binding: 3, resource: { buffer: uniformBuffers.view } },
 		]
 	});
 
@@ -91,6 +87,26 @@ export function createRenderPipelines(
 	return { nodesPipeline, edgesPipeline, nodesBindGroup, edgesBindGroup };
 }
 
+// Map shape name to numeric value
+const SHAPE_MAP: Record<string, number> = {
+	'circle': 0,
+	'square': 1,
+	'triangle': 2
+};
+
+// Map node color mode name to numeric value
+const NODE_COLOR_MAP: Record<string, number> = {
+	'cluster': 0,
+	'velocity': 1,
+	'degree': 2
+};
+
+// Map edge color mode name to numeric value
+const EDGE_COLOR_MAP: Record<string, number> = {
+	'uniform': 0,
+	'tension': 1
+};
+
 export function render(
 	gpuContext: GPUContext,
 	pipelines: RenderPipelines,
@@ -103,6 +119,9 @@ export function render(
 
 	resizeCanvas(canvas);
 
+	const nodeShape = SHAPE_MAP[params.nodeShape] ?? 0;
+	const nodeColorMode = NODE_COLOR_MAP[params.nodeColor] ?? 0;
+	const edgeColorMode = EDGE_COLOR_MAP[params.edgeColor] ?? 0;
 	const aspect = canvas.width / canvas.height;
 	updateViewUniforms(device, uniformBuffers.view, {
 		scale: view.scale,
@@ -112,7 +131,11 @@ export function render(
 		width: canvas.width,
 		height: canvas.height,
 		edgeOpacity: params.edgeOpacity,
-		nodeSize: params.nodeSize
+		nodeOpacity: params.nodeOpacity,
+		nodeSize: params.nodeSize,
+		nodeShape,
+		nodeColorMode,
+		edgeColorMode
 	});
 
 	const textureView = context.getCurrentTexture().createView();
@@ -134,10 +157,11 @@ export function render(
 		pass.draw(2, graphBuffers.edgeCount);
 	}
 
-	// Then nodes
+	// Then nodes - triangles use 3 vertices, circles/squares use 6
+	const verticesPerNode = nodeShape === 2 ? 3 : 6;
 	pass.setPipeline(pipelines.nodesPipeline);
 	pass.setBindGroup(0, pipelines.nodesBindGroup);
-	pass.draw(6, graphBuffers.nodeCount);
+	pass.draw(verticesPerNode, graphBuffers.nodeCount);
 
 	pass.end();
 	device.queue.submit([encoder.finish()]);

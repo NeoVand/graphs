@@ -8,11 +8,11 @@ struct Params {
     node_count: f32,
     edge_count: f32,
     repulsion: f32,
+    repulsion_range: f32,  // Cutoff distance for repulsion
     attraction: f32,
     gravity: f32,
     damping: f32,
     max_speed: f32,
-    _pad: f32,
 }
 
 @group(0) @binding(0) var<storage, read> pos: array<vec4<f32>>;
@@ -46,8 +46,8 @@ fn forces(@builtin(global_invocation_id) gid: vec3<u32>,
     let k = 10.0;
     let k2 = k * k;
     
-    // Distance cutoff squared - skip distant nodes
-    let cutoff2 = 500.0 * 500.0;
+    // Distance cutoff squared - skip distant nodes (controlled by repulsion_range param)
+    let cutoff2 = p.repulsion_range * p.repulsion_range;
     
     // Repulsion scale
     let rep_scale = p.repulsion / f32(n);
@@ -106,7 +106,8 @@ fn forces(@builtin(global_invocation_id) gid: vec3<u32>,
     }
     
     // === GRAVITY ===
-    f -= pi * p.gravity;
+    // UI sends 0-1, we scale it down for gentle effect
+    f -= pi * p.gravity * 0.0001;
     
     force[i] = vec4<f32>(f, 0.0, 0.0);
 }

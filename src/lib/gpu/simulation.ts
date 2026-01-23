@@ -101,6 +101,7 @@ export function simulationStep(
 		nodeCount: graphBuffers.nodeCount,
 		edgeCount: graphBuffers.edgeCount,
 		repulsion: params.repulsionStrength,
+		repulsionRange: params.repulsionRange,
 		attraction: params.attractionStrength,
 		gravity: params.gravity,
 		damping: params.damping,

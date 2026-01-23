@@ -171,7 +171,7 @@ export function createUniformBuffers(device: GPUDevice): UniformBuffers {
 
 	const view = device.createBuffer({
 		label: 'View Uniforms',
-		size: 48,
+		size: 64,  // 10 floats, padded to 16
 		usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
 	});
 
@@ -188,6 +188,7 @@ export function updateSimulationUniforms(
 		nodeCount: number;
 		edgeCount: number;
 		repulsion: number;
+		repulsionRange: number;
 		attraction: number;
 		gravity: number;
 		damping: number;
@@ -198,10 +199,11 @@ export function updateSimulationUniforms(
 	data[0] = params.nodeCount;
 	data[1] = params.edgeCount;
 	data[2] = params.repulsion;
-	data[3] = params.attraction;
-	data[4] = params.gravity;
-	data[5] = params.damping;
-	data[6] = params.maxSpeed;
+	data[3] = params.repulsionRange;
+	data[4] = params.attraction;
+	data[5] = params.gravity;
+	data[6] = params.damping;
+	data[7] = params.maxSpeed;
 	device.queue.writeBuffer(buffer, 0, data);
 }
 
@@ -219,10 +221,14 @@ export function updateViewUniforms(
 		width: number;
 		height: number;
 		edgeOpacity: number;
+		nodeOpacity: number;
 		nodeSize: number;
+		nodeShape: number;    // 0=circle, 1=square, 2=triangle
+		nodeColorMode: number; // 0=cluster, 1=velocity, 2=degree
+		edgeColorMode: number; // 0=uniform, 1=tension
 	}
 ): void {
-	const data = new Float32Array(12);
+	const data = new Float32Array(16);
 	data[0] = params.scale;
 	data[1] = params.offsetX;
 	data[2] = params.offsetY;
@@ -230,7 +236,11 @@ export function updateViewUniforms(
 	data[4] = params.width;
 	data[5] = params.height;
 	data[6] = params.edgeOpacity;
-	data[7] = params.nodeSize;
+	data[7] = params.nodeOpacity;
+	data[8] = params.nodeSize;
+	data[9] = params.nodeShape;
+	data[10] = params.nodeColorMode;
+	data[11] = params.edgeColorMode;
 	device.queue.writeBuffer(buffer, 0, data);
 }
 

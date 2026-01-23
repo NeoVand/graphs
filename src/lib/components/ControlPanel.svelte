@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getSimulationState } from '../stores/simulation.svelte';
 	import { type GraphPreset } from '../graph/generators';
+	import type { NodeShape, NodeColorMode, EdgeColorMode } from '../graph/types';
 
 	interface Props {
 		onGraphChange?: (preset: GraphPreset) => void;
@@ -19,7 +20,7 @@
 		onGraphChange?.(p);
 	}
 
-	function set(key: string, val: number) {
+	function set(key: string, val: number | string) {
 		sim.setParams({ [key]: val });
 	}
 
@@ -57,13 +58,52 @@
 			value={preset}
 			onchange={(e) => setPreset((e.target as HTMLSelectElement).value as GraphPreset)}
 		>
-			<option value="small">100 nodes</option>
-			<option value="medium">500 nodes</option>
-			<option value="large">2000 nodes</option>
-			<option value="clusters">5k Clusters (5×1k)</option>
-			<option value="clusters20k">20k Clusters (10×2k)</option>
-			<option value="scaleFree">Scale-Free</option>
-			<option value="grid">Grid 20×20</option>
+			<optgroup label="Random">
+				<option value="small">Random 100</option>
+				<option value="medium">Random 500</option>
+				<option value="large">Random 2k</option>
+			</optgroup>
+			<optgroup label="Clusters">
+				<option value="clusters">Clusters 5k</option>
+				<option value="clusters20k">Clusters 20k</option>
+			</optgroup>
+			<optgroup label="Scale-Free">
+				<option value="scaleFree">Scale-Free 500</option>
+				<option value="scaleFree10k">Scale-Free 10k</option>
+			</optgroup>
+			<optgroup label="Lattice">
+				<option value="grid">Grid 400</option>
+				<option value="grid100">Grid 10k</option>
+			</optgroup>
+			<optgroup label="Small-World">
+				<option value="smallWorld">Small-World 5k</option>
+				<option value="smallWorld20k">Small-World 20k</option>
+			</optgroup>
+			<optgroup label="Trees">
+				<option value="tree">Tree 5k</option>
+				<option value="binaryTree">Binary Tree 8k</option>
+			</optgroup>
+			<optgroup label="Ring of Clusters">
+				<option value="ring12">Ring 12×400</option>
+				<option value="ring20">Ring 20×1k</option>
+			</optgroup>
+			<optgroup label="Polar/Radial">
+				<option value="polar">Polar 1k</option>
+				<option value="polar5k">Polar 5k</option>
+				<option value="polar20k">Polar 20k</option>
+			</optgroup>
+			<optgroup label="Hex Grid">
+				<option value="hex">Hex 900</option>
+				<option value="hex10k">Hex 10k</option>
+			</optgroup>
+			<optgroup label="Hyperbolic">
+				<option value="hyperbolic">Hyperbolic 5k</option>
+				<option value="hyperbolic15k">Hyperbolic 15k</option>
+			</optgroup>
+			<optgroup label="Other">
+				<option value="corePeriphery">Core-Periphery 3k</option>
+				<option value="barbell">Barbell 800</option>
+			</optgroup>
 		</select>
 
 		<div class="flex flex-col gap-1.5 border-t border-white/10 pt-2 text-[10px]">
@@ -84,6 +124,14 @@
 			</div>
 
 			<div class="flex items-center gap-2">
+				<span class="w-14 text-white/50">Range</span>
+				<input type="range" min="100" max="5000" step="100" value={sim.params.repulsionRange}
+					oninput={(e) => set('repulsionRange', +(e.target as HTMLInputElement).value)}
+					class="flex-1 accent-purple-500" />
+				<span class="w-8 text-right font-mono">{sim.params.repulsionRange}</span>
+			</div>
+
+			<div class="flex items-center gap-2">
 				<span class="w-14 text-white/50">Attraction</span>
 				<input type="range" min="0" max="5" step="0.1" value={sim.params.attractionStrength}
 					oninput={(e) => set('attractionStrength', +(e.target as HTMLInputElement).value)}
@@ -93,15 +141,15 @@
 
 			<div class="flex items-center gap-2">
 				<span class="w-14 text-white/50">Gravity</span>
-				<input type="range" min="0" max="0.01" step="0.0005" value={sim.params.gravity}
+				<input type="range" min="0" max="1" step="0.01" value={sim.params.gravity}
 					oninput={(e) => set('gravity', +(e.target as HTMLInputElement).value)}
 					class="flex-1 accent-cyan-500" />
-				<span class="w-8 text-right font-mono">{sim.params.gravity.toFixed(4)}</span>
+				<span class="w-8 text-right font-mono">{sim.params.gravity.toFixed(2)}</span>
 			</div>
 
 			<div class="flex items-center gap-2">
-				<span class="w-14 text-white/50">Damping</span>
-				<input type="range" min="0.5" max="0.99" step="0.01" value={sim.params.damping}
+				<span class="w-14 text-white/50">Friction</span>
+				<input type="range" min="0" max="1" step="0.05" value={sim.params.damping}
 					oninput={(e) => set('damping', +(e.target as HTMLInputElement).value)}
 					class="flex-1 accent-cyan-500" />
 				<span class="w-8 text-right font-mono">{sim.params.damping.toFixed(2)}</span>
@@ -116,11 +164,57 @@
 			</div>
 
 			<div class="flex items-center gap-2">
+				<span class="w-14 text-white/50">Node α</span>
+				<input type="range" min="0" max="1" step="0.05" value={sim.params.nodeOpacity}
+					oninput={(e) => set('nodeOpacity', +(e.target as HTMLInputElement).value)}
+					class="flex-1 accent-cyan-500" />
+				<span class="w-8 text-right font-mono">{sim.params.nodeOpacity.toFixed(2)}</span>
+			</div>
+
+			<div class="flex items-center gap-2">
 				<span class="w-14 text-white/50">Node Size</span>
 				<input type="range" min="0" max="3" step="0.1" value={sim.params.nodeSize}
 					oninput={(e) => set('nodeSize', +(e.target as HTMLInputElement).value)}
 					class="flex-1 accent-cyan-500" />
 				<span class="w-8 text-right font-mono">{sim.params.nodeSize.toFixed(1)}</span>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<span class="w-14 text-white/50">Shape</span>
+				<select
+					class="flex-1 rounded border border-white/10 bg-white/5 px-1 py-0.5"
+					value={sim.params.nodeShape}
+					onchange={(e) => set('nodeShape', (e.target as HTMLSelectElement).value as NodeShape)}
+				>
+					<option value="circle">Circle</option>
+					<option value="square">Square</option>
+					<option value="triangle">Triangle</option>
+				</select>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<span class="w-14 text-white/50">Nodes</span>
+				<select
+					class="flex-1 rounded border border-white/10 bg-white/5 px-1 py-0.5"
+					value={sim.params.nodeColor}
+					onchange={(e) => set('nodeColor', (e.target as HTMLSelectElement).value as NodeColorMode)}
+				>
+					<option value="cluster">Cluster</option>
+					<option value="velocity">Velocity</option>
+					<option value="degree">Degree</option>
+				</select>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<span class="w-14 text-white/50">Edges</span>
+				<select
+					class="flex-1 rounded border border-white/10 bg-white/5 px-1 py-0.5"
+					value={sim.params.edgeColor}
+					onchange={(e) => set('edgeColor', (e.target as HTMLSelectElement).value as EdgeColorMode)}
+				>
+					<option value="uniform">Uniform</option>
+					<option value="tension">Tension</option>
+				</select>
 			</div>
 		</div>
 
